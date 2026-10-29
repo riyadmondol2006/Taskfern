@@ -567,6 +567,8 @@ class TaskRepository(
 
     suspend fun tasksNeedingAlarms() = dao.tasksNeedingAlarms()
     suspend fun idsWithScheduledAlarm() = dao.idsWithScheduledAlarm()
+
+    suspend fun anyScheduledAlarm() = dao.anyScheduledAlarm()
     suspend fun reminderOffsets(taskId: Long): List<Int> = dao.reminders(taskId).map { it.offsetMinutes }
     suspend fun setNextReminderAt(id: Long, at: Long?) = dao.setNextReminderAt(id, at)
     suspend fun clearSnooze(id: Long) {

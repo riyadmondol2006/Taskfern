@@ -79,6 +79,18 @@ com.riyadmondol2006.taskfern
 
 There is no foreground service and nothing runs continuously.
 
+Process start is kept cheap because reminders, notification buttons, widget taps and the daily jobs all start the
+process. `TaskfernApp.onCreate` therefore only:
+
+* calls `ReminderScheduler.repairIfLost()`: probes the soonest alarm the database says is armed with
+  `PendingIntent.FLAG_NO_CREATE`. A force-stop or reboot removes the app's alarms and PendingIntents, so a missing one
+  means everything is rebuilt (with catch-up of missed reminders); otherwise nothing happens. Cancelling an alarm also
+  cancels its PendingIntent so the probe stays accurate;
+* enqueues the daily jobs with `KEEP`, never replacing the job that may have just started the process. Each job queues
+  its next run with `APPEND_OR_REPLACE`, after itself, instead of replacing (and so cancelling) itself;
+* calls `WidgetUpdater.refreshIfNewDay()`, which redraws widgets only if the logical day changed since the last full
+  redraw. Widgets keep their last drawing while the process is gone, and every data change already redraws them.
+
 ## Testing
 
 See [TESTING.md](TESTING.md).

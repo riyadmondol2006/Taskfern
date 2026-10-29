@@ -225,6 +225,9 @@ interface RoutineDao {
     @Query("UPDATE routines SET next_reminder_at = :at WHERE id = :id")
     suspend fun setNextReminderAt(id: Long, at: Long?)
 
+    @Query("SELECT id FROM routines WHERE next_reminder_at IS NOT NULL ORDER BY next_reminder_at LIMIT 1")
+    suspend fun anyScheduledAlarm(): Long?
+
     @Query("SELECT * FROM routine_checks")
     suspend fun allChecks(): List<RoutineCheckEntity>
 

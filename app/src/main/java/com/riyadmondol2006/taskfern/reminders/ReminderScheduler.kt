@@ -70,6 +70,23 @@ class ReminderScheduler(
         routines.getRoutines().forEach { armRoutine(it.id) }
     }
 
+    /**
+     * Process start: re-arms everything only when the alarms are gone. A force-stop or a reboot wipes all of the app's
+     * alarms and their PendingIntents, so probing one alarm the database says is armed tells us; otherwise there is
+     * nothing to do. Every reminder, notification button, widget tap and daily job starts the process, so this keeps
+     * those wake-ups from re-arming every alarm each time. Returns true when the alarms were rebuilt.
+     */
+    suspend fun repairIfLost(): Boolean {
+        val lost = mutex.withLock {
+            val task = tasks.anyScheduledAlarm()
+            val routine = routines.anyScheduledAlarm()
+            (task != null && !isArmed(taskIntent(task))) || (routine != null && !isArmed(routineIntent(routine)))
+        }
+        // Reminders that came due while the alarms were gone are shown now (at most a day late), as after a reboot.
+        if (lost) rescheduleAll(catchUp = true)
+        return lost
+    }
+
     suspend fun rescheduleRoutines(ids: Collection<Long>) = mutex.withLock {
         ids.distinct().forEach { armRoutine(it) }
     }
@@ -137,22 +154,35 @@ class ReminderScheduler(
         }
     }
 
-    private fun cancel(operation: PendingIntent) = alarmManager.cancel(operation)
-
-    private fun taskIntent(taskId: Long) = broadcast(ReminderReceiver.ACTION_TASK, "taskfern://alarm/task/$taskId") {
-        putExtra(ReminderReceiver.EXTRA_ID, taskId)
+    /** Cancels the alarm and drops its PendingIntent, so [isArmed] stays accurate. Creates nothing to cancel nothing. */
+    private fun cancel(operation: Intent) {
+        val existing = existing(operation) ?: return
+        alarmManager.cancel(existing)
+        existing.cancel()
     }
 
-    private fun routineIntent(routineId: Long) = broadcast(ReminderReceiver.ACTION_ROUTINE, "taskfern://alarm/routine/$routineId") {
-        putExtra(ReminderReceiver.EXTRA_ID, routineId)
-    }
+    private fun set(atMillis: Long, operation: Intent) = set(atMillis, pending(operation))
 
-    private fun focusIntent() = broadcast(ReminderReceiver.ACTION_FOCUS, "taskfern://alarm/focus") {}
+    /** True while the alarm's PendingIntent exists; a force-stop or reboot removes it. */
+    private fun isArmed(operation: Intent): Boolean = existing(operation) != null
 
-    private inline fun broadcast(action: String, uri: String, extras: Intent.() -> Unit): PendingIntent {
-        val intent = Intent(context, ReminderReceiver::class.java).setAction(action).setData(uri.toUri()).apply(extras)
-        return PendingIntent.getBroadcast(context, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-    }
+    private fun existing(operation: Intent): PendingIntent? =
+        PendingIntent.getBroadcast(context, 0, operation, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_NO_CREATE)
+
+    private fun pending(operation: Intent): PendingIntent =
+        PendingIntent.getBroadcast(context, 0, operation, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+
+    private fun taskIntent(taskId: Long) = alarmIntent(ReminderReceiver.ACTION_TASK, "taskfern://alarm/task/$taskId")
+        .putExtra(ReminderReceiver.EXTRA_ID, taskId)
+
+    private fun routineIntent(routineId: Long) = alarmIntent(ReminderReceiver.ACTION_ROUTINE, "taskfern://alarm/routine/$routineId")
+        .putExtra(ReminderReceiver.EXTRA_ID, routineId)
+
+    private fun focusIntent() = alarmIntent(ReminderReceiver.ACTION_FOCUS, "taskfern://alarm/focus")
+
+    /** Each alarm is keyed by its unique data URI, so re-arming replaces it instead of adding a duplicate. */
+    private fun alarmIntent(action: String, uri: String): Intent =
+        Intent(context, ReminderReceiver::class.java).setAction(action).setData(uri.toUri())
 
     companion object {
         /** Reminders missed by more than this (phone off for days) are not replayed after boot. */

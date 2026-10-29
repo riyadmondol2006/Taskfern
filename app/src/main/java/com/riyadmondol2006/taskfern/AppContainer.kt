@@ -85,10 +85,14 @@ class AppContainer(context: Context) {
         }
     }
 
-    /** (Re)enqueues the once-a-day jobs with the current settings. Cheap and idempotent. */
-    suspend fun scheduleDailyWork() {
+    /**
+     * (Re)enqueues the once-a-day jobs with the current settings. With [replace] false (process start) jobs that are
+     * already enqueued or running are kept as they are.
+     */
+    suspend fun scheduleDailyWork(replace: Boolean = true) {
         val s = settings.current()
-        DailyWork.scheduleRollover(appContext)
-        DailyWork.scheduleAgenda(appContext, s.dailyAgendaEnabled, s.dailyAgendaMinutes)
+        val policy = DailyWork.policy(replace)
+        DailyWork.scheduleRollover(appContext, policy)
+        DailyWork.scheduleAgenda(appContext, s.dailyAgendaEnabled, s.dailyAgendaMinutes, policy)
     }
 }

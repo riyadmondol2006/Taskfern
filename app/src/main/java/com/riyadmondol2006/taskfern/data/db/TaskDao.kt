@@ -205,6 +205,10 @@ interface TaskDao {
     @Query("SELECT id FROM tasks WHERE next_reminder_at IS NOT NULL")
     suspend fun idsWithScheduledAlarm(): List<Long>
 
+    /** One task whose alarm should be armed (the soonest), to probe whether the app's alarms survived. */
+    @Query("SELECT id FROM tasks WHERE next_reminder_at IS NOT NULL ORDER BY next_reminder_at LIMIT 1")
+    suspend fun anyScheduledAlarm(): Long?
+
     // ---- Subtasks & reminders -----------------------------------------------------------------------------------------
 
     @Query("SELECT * FROM subtasks WHERE task_id = :taskId ORDER BY position, id")

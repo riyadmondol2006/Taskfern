@@ -124,8 +124,9 @@ Stored in the `widget_configs` table (`WidgetConfigEntity`, key = app widget id,
   * tasks → Today, Agenda, Quick Add (list names and validity)
   * shopping → Shopping
   * routines → Routine
-* `refreshAll()` updates every widget; it runs on boot, app update, time and time-zone changes and just after midnight
-  (day rollover worker), so "today" is always today. Provider infos use `updatePeriodMillis="0"`.
+* `refreshAll()` updates every widget; it runs on boot, app update, and time and time-zone changes.
+  `refreshIfNewDay()` runs on process start and just after the day starts (day rollover worker) and redraws only if
+  the day changed since the last full redraw, so "today" is always today without redrawing on every wake-up. Provider infos use `updatePeriodMillis="0"`.
 * **Loading.** Each widget loads its data once per update with a few small one-shot queries (`provideGlance`). Glance
   keeps a session alive for a short time after an update and does not re-run `provideGlance` when `update()` is called
   on a live session, so each kind has an in-memory version counter (`WidgetSignals`). The updater bumps the counter

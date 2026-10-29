@@ -4,18 +4,22 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.util.Log
+import androidx.core.content.edit
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.updateAll
 import com.riyadmondol2006.taskfern.TaskfernApp
 import com.riyadmondol2006.taskfern.data.db.WidgetKind
+import com.riyadmondol2006.taskfern.domain.LogicalDay
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** Which Glance widget and receiver serve each [WidgetKind]. */
 object WidgetCatalog {
@@ -44,10 +48,15 @@ object WidgetCatalog {
 /**
  * Turns data-change events into Glance updates. Event driven: repositories call [tasksChanged], [shoppingChanged] and
  * [routinesChanged] after each committed write; bursts are coalesced on [scope] and only the affected widget kinds are
- * updated. [refreshAll] runs on boot, time changes and just after midnight. Nothing polls.
+ * updated. [refreshAll] runs on boot, time changes and app updates; [refreshIfNewDay] on process start and just after
+ * the day starts. Nothing polls.
  */
 class WidgetUpdater(private val context: Context, private val scope: CoroutineScope) {
     private val coalescer = UpdateCoalescer(scope) { kinds -> update(kinds) }
+
+    /** The logical day the widgets were last fully redrawn for; survives the process. */
+    private val state = context.getSharedPreferences("widget_state", Context.MODE_PRIVATE)
+    private val dayLock = Mutex()
 
     init {
         // Widgets follow the app's theme settings; redraw them when those change while the process is alive.
@@ -70,6 +79,16 @@ class WidgetUpdater(private val context: Context, private val scope: CoroutineSc
         coalescer.discard(WidgetSignals.ALL_KINDS)
         pruneConfigs()
         update(WidgetSignals.ALL_KINDS)
+        state.edit { putLong(KEY_DRAWN_DAY, LogicalDay.today().toEpochDay()) }
+    }
+
+    /**
+     * Redraws every widget unless that already happened for the current day. Widgets keep their last drawing while the
+     * process is gone and every data change redraws them, so only a new day can make them stale. Process start and the
+     * nightly job both call this; whichever comes first does the work.
+     */
+    suspend fun refreshIfNewDay() = dayLock.withLock {
+        if (state.getLong(KEY_DRAWN_DAY, Long.MIN_VALUE) != LogicalDay.today().toEpochDay()) refreshAll()
     }
 
     /** Redraws [kinds] immediately, e.g. right after a widget tap changed data, instead of waiting for the debounce. */
@@ -122,5 +141,6 @@ class WidgetUpdater(private val context: Context, private val scope: CoroutineSc
 
     private companion object {
         const val TAG = "TaskfernWidgets"
+        const val KEY_DRAWN_DAY = "drawn_day"
     }
 }

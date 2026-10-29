@@ -20,24 +20,33 @@ import java.util.concurrent.TimeUnit
 /**
  * Two small once-a-day jobs, each re-enqueued for the next day when it runs. WorkManager keeps them across reboots and
  * lets Android batch them, which is fine because neither needs to-the-minute precision:
- *  - [DayRolloverWorker] just after midnight: refreshes widgets so "Today" means today, and empties old trash.
+ *  - [DayRolloverWorker] just after the day starts: refreshes widgets so "Today" means today, and empties old trash.
  *  - [DailyAgendaWorker] at the user's chosen time, when enabled: one quiet summary notification.
  */
 object DailyWork {
     private const val ROLLOVER = "day_rollover"
     private const val AGENDA = "daily_agenda"
 
-    fun scheduleRollover(context: Context) {
+    /** Settings changes replace the job. Process start keeps an existing one (it may be the job that started us). */
+    fun policy(replace: Boolean) = if (replace) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP
+
+    /**
+     * A job queues its next run after itself: replacing would cancel the job while it is still running. Should it fail,
+     * the queued run is dropped and the next process start enqueues a fresh one.
+     */
+    internal val NEXT_RUN = ExistingWorkPolicy.APPEND_OR_REPLACE
+
+    fun scheduleRollover(context: Context, policy: ExistingWorkPolicy = ExistingWorkPolicy.REPLACE) {
         val now = LocalDateTime.now()
         // One minute after the user's day start (midnight by default).
         val next = LogicalDay.nextStart(now).plusMinutes(1)
         val request = OneTimeWorkRequestBuilder<DayRolloverWorker>()
             .setInitialDelay(Duration.between(now, next).toMillis().coerceAtLeast(0), TimeUnit.MILLISECONDS)
             .build()
-        WorkManager.getInstance(context).enqueueUniqueWork(ROLLOVER, ExistingWorkPolicy.REPLACE, request)
+        WorkManager.getInstance(context).enqueueUniqueWork(ROLLOVER, policy, request)
     }
 
-    fun scheduleAgenda(context: Context, enabled: Boolean, minuteOfDay: Int) {
+    fun scheduleAgenda(context: Context, enabled: Boolean, minuteOfDay: Int, policy: ExistingWorkPolicy = ExistingWorkPolicy.REPLACE) {
         val wm = WorkManager.getInstance(context)
         if (!enabled) {
             wm.cancelUniqueWork(AGENDA)
@@ -49,7 +58,7 @@ object DailyWork {
         val request = OneTimeWorkRequestBuilder<DailyAgendaWorker>()
             .setInitialDelay(Duration.between(now, next).toMillis(), TimeUnit.MILLISECONDS)
             .build()
-        wm.enqueueUniqueWork(AGENDA, ExistingWorkPolicy.REPLACE, request)
+        wm.enqueueUniqueWork(AGENDA, policy, request)
     }
 }
 
@@ -57,8 +66,8 @@ class DayRolloverWorker(context: Context, params: WorkerParameters) : CoroutineW
     override suspend fun doWork(): Result {
         val c = (applicationContext as TaskfernApp).container
         c.tasks.purgeTrashOlderThan(c.settings.current().trashRetentionDays)
-        c.widgets.refreshAll()
-        DailyWork.scheduleRollover(applicationContext)
+        c.widgets.refreshIfNewDay()
+        DailyWork.scheduleRollover(applicationContext, DailyWork.NEXT_RUN)
         return Result.success()
     }
 }
@@ -81,7 +90,7 @@ class DailyAgendaWorker(context: Context, params: WorkerParameters) : CoroutineW
                 }
                 Notifications.showAgenda(ctx, title, lines)
             }
-            DailyWork.scheduleAgenda(ctx, true, settings.dailyAgendaMinutes)
+            DailyWork.scheduleAgenda(ctx, true, settings.dailyAgendaMinutes, DailyWork.NEXT_RUN)
         }
         return Result.success()
     }

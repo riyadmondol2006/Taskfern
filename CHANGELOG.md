@@ -22,7 +22,18 @@ named `vMAJOR.MINOR.BUILD` (see [docs/RELEASING.md](docs/RELEASING.md)); the rel
   `api.github.com` at most once a day, nothing about you or your tasks is sent). The build and release checks still
   reject network-state, Wi-Fi-state, broad storage and advertising-ID permissions.
 
+### Changed (battery)
+- Waking up is cheaper. Every reminder, notification button, widget tap and daily job starts Taskfern in the
+  background; until now each of those re-armed every reminder alarm and redrew every widget. Now alarms are rebuilt
+  only when Android actually lost them (force-stop or reboot, detected with one cheap check), and widgets redraw on
+  start only when the day has changed since they were last drawn.
+
 ### Fixed
+- The nightly job (widget roll-over and emptying old trash) and the daily agenda could be cancelled by the app start
+  they caused, and each run cancelled itself when it queued the next one. Startup now keeps jobs that are already
+  queued, and each job queues its next run after itself.
+- Reminders missed while Taskfern was force-stopped are now shown when it next starts (at most a day late), like after
+  a reboot. Boot catch-up no longer depends on which of two start-up paths ran first.
 - Crashes when acting on a task, list or routine that had just been deleted (stale widgets, open screens, undo).
 - A fast double tap on a repeating task in the app could complete two occurrences.
 - Long-overdue repeating tasks now catch up in one step; negative amounts keep their minus sign; navigation labels

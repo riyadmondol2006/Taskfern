@@ -142,6 +142,8 @@ class RoutineRepository(
 
     suspend fun setNextReminderAt(id: Long, at: Long?) = dao.setNextReminderAt(id, at)
 
+    suspend fun anyScheduledAlarm() = dao.anyScheduledAlarm()
+
     /**
      * Current and best streak (fully completed scheduled days in a row) of every routine, over the last year.
      * Today counts once all its steps are ticked; an unfinished today does not break the streak.
