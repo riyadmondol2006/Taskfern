@@ -36,6 +36,37 @@ class TaskRepositoryTest {
 
     @After fun tearDown() = db.close()
 
+    @Test fun severalTasksAreCreatedTogetherInOrder() = runBlocking<Unit> {
+        val changes = mutableListOf<Collection<Long>>()
+        val watched = TaskRepository(db, object : com.riyadmondol2006.taskfern.data.repo.DataEvents {
+            override fun tasksChanged(taskIds: Collection<Long>) { changes += taskIds }
+            override fun shoppingChanged(listIds: Collection<Long>) = Unit
+            override fun routinesChanged(routineIds: Collection<Long>) = Unit
+        }, clock)
+        val old = watched.create(TaskDraft("Already there"))
+        changes.clear()
+        val ids = watched.createAll(listOf("First", "Second", "Third").map { TaskDraft(it) })
+        assertEquals(listOf("First", "Second", "Third"), ids.map { watched.get(it)!!.title })
+        // One change event for the whole batch, and the pasted order on top of what was there.
+        assertEquals(listOf<Collection<Long>>(ids), changes)
+        assertEquals(ids + old, (ids + old).sortedBy { runBlocking { watched.get(it)!!.position } })
+        assertEquals(emptyList<Long>(), watched.createAll(emptyList()))
+    }
+
+    @Test fun aBatchWithAnEmptyTitleAddsNothing() = runBlocking<Unit> {
+        val failed = runCatching { repo.createAll(listOf(TaskDraft("Fine"), TaskDraft("  "))) }
+        assertTrue(failed.isFailure)
+        assertEquals(0, repo.observeOpenCount().first())
+    }
+
+    @Test fun subtasksOfSeveralTasks() = runBlocking<Unit> {
+        val a = repo.create(TaskDraft("A", subtasks = listOf("1", "2")))
+        val b = repo.create(TaskDraft("B"))
+        val steps = repo.subtasksOf(listOf(a, b))
+        assertEquals(listOf("1", "2"), steps[a]!!.map { it.title })
+        assertNull(steps[b])
+    }
+
     @Test fun createEditComplete() = runBlocking {
         val id = repo.create(TaskDraft(title = "  Buy milk ", dueDate = today, reminderOffsets = listOf(0, 60), subtasks = listOf("Oat", "")))
         val details = repo.getDetails(id)!!

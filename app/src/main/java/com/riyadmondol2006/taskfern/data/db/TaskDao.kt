@@ -214,6 +214,9 @@ interface TaskDao {
     @Query("SELECT * FROM subtasks WHERE task_id = :taskId ORDER BY position, id")
     suspend fun subtasks(taskId: Long): List<SubtaskEntity>
 
+    @Query("SELECT * FROM subtasks WHERE task_id IN (:taskIds) ORDER BY task_id, position, id")
+    suspend fun subtasksOf(taskIds: List<Long>): List<SubtaskEntity>
+
     @Query("SELECT * FROM subtasks WHERE task_id = :taskId ORDER BY position, id")
     fun observeSubtasks(taskId: Long): Flow<List<SubtaskEntity>>
 

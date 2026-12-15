@@ -51,7 +51,8 @@ class ReminderScheduler(
      * With [catchUp], reminders that came due while alarms could not fire (phone off) are shown now, at most a day late.
      */
     suspend fun rescheduleAll(catchUp: Boolean) = mutex.withLock {
-        val defaultTime = settings.current().defaultReminderTime
+        val prefs = settings.current()
+        val defaultTime = prefs.defaultReminderTime
         val now = clock.instant()
         val candidates = tasks.tasksNeedingAlarms()
         val candidateIds = candidates.map { it.id }.toSet()
@@ -63,7 +64,7 @@ class ReminderScheduler(
         candidates.forEach { task ->
             val pending = task.nextReminderAt
             if (catchUp && pending != null && pending <= now.toEpochMilli() && now.toEpochMilli() - pending < MISSED_WINDOW_MS) {
-                Notifications.showTaskReminder(context, task)
+                Notifications.showTaskReminder(context, task, prefs.snoozeMinutes)
             }
             armTask(task.id, defaultTime)
         }

@@ -53,6 +53,11 @@
     <string name="settings_default_reminder_summary">%1$s, for tasks with a date but no time</string>
     <string name="settings_auto_reminder">Remind me when I set a due date</string>
     <string name="settings_auto_reminder_summary">Adds a reminder automatically to newly dated tasks</string>
+    <string name="settings_snooze">Snooze for</string>
+    <string name="settings_full_screen">Full-screen reminders</string>
+    <string name="settings_full_screen_summary">When the phone is locked, a task reminder turns the screen on and shows today’s tasks, without unlocking. While you use the phone you get the usual pop-up.</string>
+    <string name="settings_full_screen_permission">Full-screen notifications</string>
+    <string name="settings_full_screen_permission_summary">Android has its own switch for this. Until you allow it, reminders stay normal notifications.</string>
     <string name="settings_agenda">Daily agenda</string>
     <string name="settings_agenda_summary">One quiet summary of the day’s tasks</string>
     <string name="settings_agenda_time">Agenda time</string>
@@ -82,7 +87,31 @@
 
     <string name="settings_focus_length">Default session length</string>
 
-    <string name="settings_backup_summary">Export, restore and calendar export</string>
+    <string name="settings_section_dock">Edge dock</string>
+    <string name="settings_dock">Show the edge dock</string>
+    <string name="settings_dock_summary">A small tab at the side of the screen. Tap it on the home screen or in any app to see today’s tasks, tick them off or add one.</string>
+    <string name="settings_dock_permission">Display over other apps</string>
+    <string name="settings_dock_permission_summary">Android needs your permission for the tab: tap Allow, choose Taskfern in the list and turn it on. Taskfern only draws the tab; it can’t see or read other apps.</string>
+    <string name="settings_dock_side">Side</string>
+    <string name="settings_dock_side_summary">Drag the tab up or down to move it. It hides in landscape on phones.</string>
+    <string name="settings_dock_left">Left</string>
+    <string name="settings_dock_right">Right</string>
+
+    <string name="settings_section_automation">Automation</string>
+    <string name="settings_automation">Add tasks from other apps</string>
+    <string name="settings_automation_summary">Lets apps such as Home Assistant or Tasker on this phone add tasks. They can’t read, change or delete anything.</string>
+    <string name="settings_automation_code">Your code</string>
+    <string name="settings_automation_code_summary">The other app must send this code with every task. Keep it private.</string>
+    <string name="settings_automation_copy">Copy code</string>
+    <string name="settings_automation_copied">Code copied</string>
+    <string name="settings_automation_renew">New code</string>
+    <string name="settings_automation_renew_title">Create a new code?</string>
+    <string name="settings_automation_renew_message">Apps that still use the old code can’t add tasks until you update them.</string>
+    <string name="settings_automation_help">How to set it up</string>
+    <string name="settings_automation_help_summary">Opens the guide on GitHub</string>
+
+    <string name="settings_backup_failed">The last automatic backup failed. Tap to check the folder.</string>
+    <string name="settings_backup_summary">Export, automatic backups, restore and calendar export</string>
     <string name="settings_templates_summary">Ready-made task lists, shopping lists and routines</string>
     <plurals name="settings_trash_summary">
         <item quantity="one">Deleted tasks are kept for %d day</item>
@@ -98,7 +127,7 @@
     <string name="about_name">Taskfern</string>
     <string name="about_version">Version %1$s (%2$d)</string>
     <string name="about_privacy_title">Privacy</string>
-    <string name="about_privacy">Taskfern works offline. There is no account, no ads and no trackers. The only time it goes online is the optional update check: if you turn it on, it asks GitHub for the newest version number at most once a day, and nothing about you or your tasks is sent. Your tasks, lists and routines stay on this phone unless you export a backup yourself.</string>
+    <string name="about_privacy">Taskfern works offline. There is no account, no ads and no trackers. The only time it goes online is the optional update check: if you turn it on, it asks GitHub for the newest version number at most once a day, and nothing about you or your tasks is sent. Your tasks, lists and routines stay on this phone unless you export a backup or choose a folder for automatic backups.</string>
     <string name="about_project">Project</string>
     <string name="about_source">Source code</string>
     <string name="about_releases">Releases</string>

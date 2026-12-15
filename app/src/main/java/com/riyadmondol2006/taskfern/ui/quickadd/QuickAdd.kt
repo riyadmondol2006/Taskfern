@@ -18,6 +18,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
 import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material.icons.outlined.AlarmOff
 import androidx.compose.material.icons.outlined.AutoAwesome
@@ -31,6 +32,7 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.InputChip
@@ -55,6 +57,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -71,7 +74,9 @@ import com.riyadmondol2006.taskfern.domain.PlanPeriods
 import com.riyadmondol2006.taskfern.data.prefs.Settings
 import com.riyadmondol2006.taskfern.data.prefs.SettingsRepository
 import com.riyadmondol2006.taskfern.data.repo.TaskDraft
+import com.riyadmondol2006.taskfern.data.repo.TaskDrafts
 import com.riyadmondol2006.taskfern.data.repo.TaskRepository
+import com.riyadmondol2006.taskfern.domain.QuickAddLines
 import com.riyadmondol2006.taskfern.domain.QuickAddParser
 import com.riyadmondol2006.taskfern.ui.common.DatePickerSheet
 import com.riyadmondol2006.taskfern.ui.common.Formatters
@@ -96,11 +101,13 @@ data class QuickAddDefaults(
     val text: String = "",
     /** A specific due date (e.g. the day selected in the calendar). Wins over [dueToday]/[dueTomorrow]. */
     val dueDate: LocalDate? = null,
+    /** Shared text with several lines: one entry per line, offered as separate tasks. [text] holds them as one title. */
+    val lines: List<String> = emptyList(),
 ) {
     companion object {
         val Saver: Saver<QuickAddDefaults?, Any> = Saver(
             save = { d ->
-                d?.let { listOf(it.listId ?: -1L, it.dueToday, it.dueTomorrow, it.text, it.dueDate?.toEpochDay() ?: Long.MIN_VALUE) }
+                d?.let { listOf(it.listId ?: -1L, it.dueToday, it.dueTomorrow, it.text, it.dueDate?.toEpochDay() ?: Long.MIN_VALUE, ArrayList(it.lines)) }
                     ?: listOf<Any>()
             },
             restore = { v ->
@@ -109,6 +116,7 @@ data class QuickAddDefaults(
                 else QuickAddDefaults(
                     (l[0] as Long).takeIf { it >= 0 }, l[1] as Boolean, l[2] as Boolean, l[3] as String,
                     (l[4] as Long).takeIf { it != Long.MIN_VALUE }?.let(LocalDate::ofEpochDay),
+                    (l[5] as List<*>).filterIsInstance<String>(),
                 )
             },
         )
@@ -122,10 +130,11 @@ class QuickAddViewModel(
     val lists: StateFlow<List<TaskListEntity>> = tasks.observeLists().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val settings: StateFlow<Settings> = settingsRepo.settings.stateIn(viewModelScope, SharingStarted.Eagerly, Settings())
 
-    fun add(draft: TaskDraft, onAdded: () -> Unit) {
+    fun add(drafts: List<TaskDraft>, onAdded: () -> Unit) {
+        if (drafts.isEmpty()) return
         viewModelScope.launch {
-            tasks.create(draft)
-            settingsRepo.setLastQuickAddListId(draft.listId ?: 0)
+            tasks.createAll(drafts)
+            settingsRepo.setLastQuickAddListId(drafts.last().listId ?: 0)
             onAdded()
         }
     }
@@ -156,6 +165,10 @@ fun QuickAddContent(defaults: QuickAddDefaults, onClose: () -> Unit, modifier: M
     val today = remember { LogicalDay.today() }
 
     var text by rememberSaveable { mutableStateOf(defaults.text) }
+    // Lines of the last multi-line paste or share, and the single title made from them. They are offered as separate
+    // tasks for as long as the title is left as pasted.
+    var lines by rememberSaveable { mutableStateOf(defaults.lines) }
+    var linesText by rememberSaveable { mutableStateOf(defaults.text) }
     // The screen's default date (Today tab, calendar day…) applies only when the user neither typed a date nor chose one.
     val defaultDate = remember(defaults) {
         when {
@@ -186,17 +199,19 @@ fun QuickAddContent(defaults: QuickAddDefaults, onClose: () -> Unit, modifier: M
     val parsed = remember(text, smartParsing) {
         if (smartParsing) QuickAddParser.parse(text, today, settings.weekStartsMonday) else QuickAddParser.Result(text.trim())
     }
-    val effDate = if (dateCleared) null else date ?: parsed.date ?: defaultDate
-    val effScope = when {
-        dateCleared || effDate == null -> DueScope.DAY
-        date != null -> dateScope
-        parsed.date != null -> parsed.scope
-        else -> DueScope.DAY
-    }
-    val effTime = time ?: parsed.time
-    val effPriority = if (priority != 0) priority else parsed.priority ?: 0
-    val effReminder = (reminderOn ?: settings.autoReminder) && effDate != null
-    val effRepeat = if (repeatDropped) null else parsed.recurrence
+    val choices = TaskDrafts.Choices(
+        date = date, dateScope = dateScope, dateCleared = dateCleared, defaultDate = defaultDate, time = time,
+        priority = priority, reminder = reminderOn, repeatDropped = repeatDropped, listId = listId,
+    )
+    // Exactly what would be saved; the chips below show it.
+    val draft = TaskDrafts.from(parsed, settings.autoReminder, choices)
+    val effDate = draft.dueDate
+    val effScope = draft.dueScope
+    val effTime = draft.dueTime
+    val effPriority = draft.priority
+    val effReminder = draft.reminderOffsets.isNotEmpty()
+    val effRepeat = draft.recurrence
+    val batch = lines.takeIf { it.size > 1 && text == linesText }.orEmpty()
 
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) {
@@ -206,32 +221,38 @@ fun QuickAddContent(defaults: QuickAddDefaults, onClose: () -> Unit, modifier: M
     val scope = rememberCoroutineScope()
     val askNotifications = rememberNotificationPermissionRequest()
 
-    fun submit() {
-        val title = parsed.title.trim()
-        if (title.isEmpty()) return
-        if (effReminder) askNotifications()
-        vm.add(
-            TaskDraft(
-                title = title,
-                listId = listId,
-                priority = effPriority,
-                dueDate = effDate,
-                dueTime = effTime.takeIf { effScope == DueScope.DAY },
-                dueScope = effScope,
-                tags = parsed.tags,
-                recurrence = effRepeat,
-                reminderOffsets = if (effReminder) listOf(0) else emptyList(),
-            ),
-        ) {
-            addedCount++
-        }
+    fun save(drafts: List<TaskDraft>) {
+        if (drafts.any { it.reminderOffsets.isNotEmpty() }) askNotifications()
+        vm.add(drafts) { addedCount += drafts.size }
         text = ""
+        lines = emptyList()
         repeatDropped = false
         time = null
         priority = 0
         reminderOn = null
         // Keep the chosen date and list for the next task; most batches share them.
         scope.launch { runCatching { focus.requestFocus() } }
+    }
+
+    fun submit() {
+        if (draft.title.isNotEmpty()) save(listOf(draft))
+    }
+
+    /** One task per pasted line; each line is understood on its own, and the chips' choices apply to all of them. */
+    fun submitLines() = save(
+        batch.map { line ->
+            if (smartParsing) TaskDrafts.fromText(line, today, settings.weekStartsMonday, settings.autoReminder, choices)
+            else TaskDrafts.from(QuickAddParser.Result(line), settings.autoReminder, choices)
+        },
+    )
+
+    fun onTextChange(value: String) {
+        val split = if ('\n' in value) QuickAddLines.split(value) else emptyList()
+        text = value.replace("\r", "").replace('\n', ' ')
+        if (split.size > 1) {
+            lines = split
+            linesText = text
+        }
     }
 
     Column(modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 12.dp)) {
@@ -255,7 +276,7 @@ fun QuickAddContent(defaults: QuickAddDefaults, onClose: () -> Unit, modifier: M
         Row(verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(
                 value = text,
-                onValueChange = { text = it.replace("\n", " ") },
+                onValueChange = ::onTextChange,
                 placeholder = { Text(stringResource(R.string.quick_add_hint)) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
@@ -266,6 +287,15 @@ fun QuickAddContent(defaults: QuickAddDefaults, onClose: () -> Unit, modifier: M
             Spacer(Modifier.width(8.dp))
             FilledIconButton(onClick = ::submit, enabled = parsed.title.isNotBlank(), modifier = Modifier.size(52.dp)) {
                 Icon(Icons.AutoMirrored.Filled.Send, stringResource(R.string.action_add_task))
+            }
+        }
+
+        // Several lines were pasted or shared: one tap adds each as its own task. Sending as usual keeps one task.
+        AnimatedVisibility(batch.isNotEmpty()) {
+            FilledTonalButton(onClick = ::submitLines, modifier = Modifier.padding(top = 8.dp)) {
+                Icon(Icons.AutoMirrored.Outlined.PlaylistAdd, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(pluralStringResource(R.plurals.quick_add_as_tasks, batch.size, batch.size))
             }
         }
 

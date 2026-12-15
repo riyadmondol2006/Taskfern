@@ -2,11 +2,11 @@
 
 ## Automated tests
 
-| Suite | Command | Where | Result (2026-10-29) |
+| Suite | Command | Where | Result (2026-12-16) |
 | --- | --- | --- | --- |
-| JVM unit tests | `./gradlew :app:testDebugUnitTest` | `app/src/test` | 268 passed, 0 failed |
-| Instrumented tests | `./gradlew :app:connectedDebugAndroidTest` | `app/src/androidTest` | 53 passed, 0 failed (Pixel 6, Android 17) |
-| Android Lint | `./gradlew :app:lintDebug` | — | 0 errors, 22 warnings (unused resources, plural suggestions, obsolete SDK checks) |
+| JVM unit tests | `./gradlew :app:testDebugUnitTest` | `app/src/test` | 291 passed, 0 failed |
+| Instrumented tests | `./gradlew :app:connectedDebugAndroidTest` | `app/src/androidTest` | 66 passed, 0 failed (Android 15 emulator); 64 of them also on the Pixel 6, Android 17, before the last two were written |
+| Android Lint | `./gradlew :app:lintDebug` | — | 0 errors, 23 warnings (unused resources, plural suggestions, obsolete SDK checks) |
 | Offline check | `./gradlew :app:verifyOfflineManifestRelease` | build | passes: only `INTERNET` (update check); no network-state, Wi-Fi-state, broad-storage or advertising-ID permission |
 | Release verification | `scripts/verify-apk.sh` | CI | signature v2+, not debug-signed, application id, version, no forbidden permission |
 
@@ -24,12 +24,17 @@ What the unit tests cover:
 - **Shopping**: input parsing, aisle guessing, grouping, duplicate quantities, price totals (per piece vs per weight).
 - **Routines**: weekday masks, streaks and history.
 - **Backup**: model mapping, validation (format, version, references), merge planning, `.ics` generation.
+- **Text to task** (`TaskDraftsTest`): the same text makes the same task from Quick Add, pasted lines and the automation
+  broadcast; choices win over text, text over the screen's date.
+- **Pasted lines**, **sharing as text**, **automation codes** and the **automatic-backup** rules (due dates, names, which
+  old files expire).
 - **Insights** aggregation and **widget** models, action parameters and update coalescing.
 
 What the instrumented tests cover (real Room database on the device): task create/edit/complete/undo, recurring
 completion with snapshot + history + exact undo, a repeated widget/notification tap that must not complete the next
 occurrence, end-after-N, skip, pause/resume, trash/restore/purge, deleting lists, LIKE-wildcard escaping, duplicate,
-3 000 tasks loading under 1.5 s, the exported Room schema, backup round trips (merge and replace), and widget
+3 000 tasks loading under 1.5 s, the real automation broadcast (right, wrong, old and missing code, switched off, odd
+extras), a lost backup folder, several reminders of the same minute in the full-screen reminder, the exported Room schema, backup round trips (merge and replace), and widget
 action data effects.
 
 ## Break-it testing (how users actually break apps)
@@ -83,6 +88,36 @@ mid-word at large font sizes.
 | Streaks | Rows, editor history dots, Today routine nudge, routine widget, Insights |
 | Subtasks | Expand in Today and tick from the list; editor section, add several in a row |
 | Update check | Consent dialog; automatic check and “Check now” report “no release yet” (none published); popup and Download verified against another public repository's latest release in a temporary test build |
+
+### Issues #1 and #2 (2026-12-16)
+
+On the **Pixel 6, Android 17**:
+
+| Scenario | Result |
+| --- | --- |
+| Automatic backup: choose a folder, first backup, again on the same day | One valid file per day, no “(1)” copies |
+| Keep 7 with 9 older files, a manual export, a sync conflict copy and a text file in the folder | The 3 oldest automatic ones deleted; everything else kept |
+| Nightly job on its own: app killed, day start reached | Android started it, the backup was written and the next night queued |
+
+The phone was disconnected after that; the rest was done on an **Android 15 emulator** with a debug build, and the main
+paths again with the R8-minified release build:
+
+| Scenario | Result |
+| --- | --- |
+| Backup folder moved away, then back | Failure shown on the backup screen and in Settings; cleared by the next good backup |
+| Broadcast while off / wrong code / right code / after a force-stop | Not delivered / rejected / task added with date, time and reminder / not delivered |
+| Full-screen reminder, locked with a PIN, screen off | Screen on at the exact minute with the task and today's list; tick works while locked, **Start now** asks for the PIN |
+| Two reminders in the same minute | **Bug found and fixed**: only one was listed as due, so Snooze would have missed the other |
+| Reminder while the phone is in use | Normal pop-up; the Snooze button shows the chosen length |
+| Edge dock: tap, pull, drag, both sides, tick, undo, add a task | Passed |
+| Edge dock: landscape, permission taken away and given back, app killed and restarted by boot | Passed. **Bug found and fixed**: quick changes could leave a second handle that never went away |
+| Edge dock idle for 60 s | 30 ms of processor time, no service |
+| Five pasted lines with bullets, checkbox, number and a separator | Offered as 4 tasks, each understood on its own |
+| Share while Quick Add is open, rotate while typing | New text shown; typed text kept |
+| Upgrade from v1.0.1 (both re-signed with a test key) | Data kept; every new feature off |
+
+Not tested: Home Assistant, Tasker and Syncthing themselves (the broadcast was sent with `adb`), and phones from other
+manufacturers, some of which restrict overlays and full-screen notifications further.
 
 ## Manual QA on a real device
 

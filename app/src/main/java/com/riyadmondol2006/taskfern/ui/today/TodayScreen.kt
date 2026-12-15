@@ -78,6 +78,7 @@ import com.riyadmondol2006.taskfern.ui.navigation.AppNavigator
 import com.riyadmondol2006.taskfern.ui.navigation.SmartViewKey
 import com.riyadmondol2006.taskfern.ui.tasks.SelectionTopBar
 import com.riyadmondol2006.taskfern.ui.tasks.TaskEventsEffect
+import com.riyadmondol2006.taskfern.ui.tasks.rememberTaskShare
 import com.riyadmondol2006.taskfern.ui.theme.LocalTaskfernColors
 import java.time.LocalTime
 
@@ -101,13 +102,16 @@ fun TodayScreen(nav: AppNavigator) {
     val listState = rememberLazyListState()
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     val selecting = selection.isNotEmpty()
+    val share = rememberTaskShare(vm)
     val allRows = state.overdue + state.dueToday + state.important
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             if (selecting) {
-                SelectionTopBar(vm, selection, lists, allRows.map { it.task.id }, allRows.filter { it.task.id in selection }.all { it.task.pinned })
+                SelectionTopBar(vm, selection, lists, allRows.map { it.task.id }, allRows.filter { it.task.id in selection }.all { it.task.pinned }) {
+                    share("", allRows.filter { it.task.id in selection })
+                }
             } else {
                 TopAppBar(
                     title = {},

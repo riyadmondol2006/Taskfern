@@ -12,6 +12,11 @@
     <!-- Re-arm reminders after a restart. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
+    <!-- Optional full-screen reminders. Used only when the user turns them on; Android 14+ also has its own switch. -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <!-- Optional edge dock: a small handle above other apps. The user must allow it in system settings. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
     <!-- WorkManager declares this for network constraints, which Taskfern never uses (the update check needs no network
          state: it simply fails quietly when offline). -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
@@ -50,7 +55,7 @@
             <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity>
 
-        <!-- Quick Add sheet: launcher shortcut, Quick Add widget and the Android share sheet. -->
+        <!-- Quick Add sheet: launcher shortcut, Quick Add widget, edge dock, share sheet and text-selection menu. -->
         <activity
             android:name=".ui.quickadd.QuickAddActivity"
             android:exported="true"
@@ -66,10 +71,48 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
             <intent-filter>
+                <action android:name="android.intent.action.PROCESS_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+            <intent-filter>
                 <action android:name="com.riyadmondol2006.taskfern.action.QUICK_ADD" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+
+        <!-- Optional full-screen reminder: today's list over the lock screen. Opened only by Taskfern's notifications. -->
+        <activity
+            android:name=".ui.alert.ReminderAlertActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:showWhenLocked="true"
+            android:taskAffinity="com.riyadmondol2006.taskfern.alert"
+            android:theme="@style/Theme.Taskfern"
+            android:turnScreenOn="true"
+            tools:targetApi="27" />
+
+        <!-- Panel opened by the optional edge dock handle. -->
+        <activity
+            android:name=".ui.dock.DockPanelActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:taskAffinity="com.riyadmondol2006.taskfern.dock"
+            android:theme="@style/Theme.Taskfern.Translucent" />
+
+        <!-- Adds a task for automation apps (docs/AUTOMATION.md). Disabled until the user turns automation on in Settings,
+             so while it is off no app can even start Taskfern with it; every broadcast must carry the user's code. -->
+        <receiver
+            android:name=".automation.AddTaskReceiver"
+            android:enabled="false"
+            android:exported="true"
+            tools:ignore="ExportedReceiver">
+            <intent-filter>
+                <action android:name="com.riyadmondol2006.taskfern.action.ADD_TASK" />
+            </intent-filter>
+        </receiver>
 
         <receiver android:name=".reminders.ReminderReceiver" android:exported="false" />
         <receiver android:name=".reminders.NotificationActionReceiver" android:exported="false" />

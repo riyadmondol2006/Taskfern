@@ -20,12 +20,15 @@ com.riyadmondol2006.taskfern
 │   ├── prefs/                     DataStore-backed Settings
 │   └── repo/                      repositories: the only code that writes data
 ├── reminders/                     AlarmManager scheduler, broadcast receivers, notifications, WorkManager daily jobs
+├── automation/                    opt-in broadcast that adds tasks for other apps (docs/AUTOMATION.md)
+├── dock/                          optional edge-dock handle (one still overlay window, no service)
 ├── focus/                         focus-timer controller (timestamps + one alarm, no service)
-├── backup/                        JSON backup/restore and .ics export
+├── backup/                        JSON backup/restore, automatic backups to a folder and .ics export
 ├── update/                        optional update check: release JSON parser, throttle rules, HTTPS fetch, controller
 ├── widget/                        Glance widgets, action callbacks, configuration activities, update coalescing
 └── ui/                            Compose screens and ViewModels per feature, theme, navigation, shared components
-                                   (ui/update: the one-time update question and the update popup)
+                                   (ui/update: the one-time update question and the update popup; ui/alert: the
+                                   full-screen reminder; ui/dock: the panel behind the edge dock)
 ```
 
 ## Data flow
@@ -68,16 +71,34 @@ com.riyadmondol2006.taskfern
   which the root UI hosts. Download opens the APK URL in the browser; the app never downloads or installs anything.
   Forks point the check at their own repository with `-Ptaskfern.updateRepo=owner/name`.
 
+- **One way from text to task.** `data/repo/TaskDrafts` turns a parsed line plus the user's choices into a `TaskDraft`.
+  The Quick Add form, pasted lines and the automation broadcast all use it, so the same text always makes the same task.
+- **Automation broadcast.** `AddTaskReceiver` is exported but disabled in the manifest; `AutomationSwitch` enables the
+  component together with the setting, so nothing is delivered while it is off. Every broadcast must carry a random code
+  (compared in constant time). The receiver arms the reminder and redraws widgets before it finishes, because Android may
+  freeze the process right after.
+- **Automatic backups.** The nightly job calls `AutoBackup.runIfDue()`. Files go through the Storage Access Framework with a
+  persisted folder permission (no storage permission), are read back after writing, and only files named
+  `taskfern-auto-YYYY-MM-DD.json` are ever deleted. A failure is recorded for the settings screen and retried the next night.
+- **Full-screen reminders.** With the setting on, a reminder's notification also gets a full-screen intent for
+  `ReminderAlertActivity` (`showWhenLocked`, `turnScreenOn`). Android launches it only while the phone is locked or its
+  screen is off, and only for one notification; the activity picks up other reminders of the same moment from the active
+  notifications. Opening the app from there asks to unlock first.
+- **Edge dock.** `EdgeDock` adds one small hand-drawn view with `TYPE_APPLICATION_OVERLAY` while no Taskfern screen is
+  visible. Android keeps a process that shows an overlay out of the cached state, so no foreground service is needed and
+  nothing runs while the handle just sits there. The panel is an ordinary translucent activity.
+
 ## Background work
 
 | Mechanism | Used for | Why |
 | --- | --- | --- |
 | `AlarmManager` (exact when allowed) | task and routine reminders, focus-timer end | user-chosen times |
-| `WorkManager` one-time work, re-enqueued daily | midnight rollover (widgets, trash purge), daily agenda | batched by the OS, survives reboot |
+| `WorkManager` one-time work, re-enqueued daily | midnight rollover (widgets, trash purge, automatic backup), daily agenda | batched by the OS, survives reboot |
 | Broadcast receivers | boot, app update, time and time-zone change, exact-alarm permission change | rebuild alarms |
 | Network: one HTTPS request on app start, at most once a day, only if enabled | update check (GitHub Releases) | the only network use; no background polling |
 
-There is no foreground service and nothing runs continuously.
+There is no foreground service and nothing runs continuously. With the optional edge dock on, the process stays in
+memory for its handle but uses no processor time.
 
 Process start is kept cheap because reminders, notification buttons, widget taps and the daily jobs all start the
 process. `TaskfernApp.onCreate` therefore only:

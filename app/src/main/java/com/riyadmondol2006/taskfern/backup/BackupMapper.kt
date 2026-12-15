@@ -239,6 +239,7 @@ object BackupMapper {
         focusMinutes = s.focusMinutes,
         trashRetentionDays = s.trashRetentionDays,
         dayStartMinutes = s.dayStartMinutes,
+        snoozeMinutes = s.snoozeMinutes,
     )
 
     /** [current] with every field present in [b] applied. Internal flags are always kept from [current]. */
@@ -261,6 +262,7 @@ object BackupMapper {
         focusMinutes = b.focusMinutes ?: current.focusMinutes,
         trashRetentionDays = b.trashRetentionDays ?: current.trashRetentionDays,
         dayStartMinutes = b.dayStartMinutes ?: current.dayStartMinutes,
+        snoozeMinutes = b.snoozeMinutes?.takeIf { it in Settings.SNOOZE_CHOICES } ?: current.snoozeMinutes,
     )
 
 private fun scopeName(scope: Int): String? = when (scope) {

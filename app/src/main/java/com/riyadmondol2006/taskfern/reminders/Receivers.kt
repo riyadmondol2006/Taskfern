@@ -41,7 +41,8 @@ class ReminderReceiver : BroadcastReceiver() {
                     val due = expected != null && expected <= now + EARLY_TOLERANCE_MS
                     val live = !task.isCompleted && task.deletedAt == null && !task.archived && task.recurrence?.paused != true
                     if (due && live) {
-                        Notifications.showTaskReminder(context, task)
+                        val s = c.settings.current()
+                        Notifications.showTaskReminder(context, task, s.snoozeMinutes, fullScreen = s.fullScreenReminders)
                         if (task.snoozeUntil != null && task.snoozeUntil <= now + EARLY_TOLERANCE_MS) c.tasks.clearSnooze(id)
                     }
                     c.reminders.rescheduleTasks(listOf(id))
@@ -82,7 +83,12 @@ class NotificationActionReceiver : BroadcastReceiver() {
             when (intent.action) {
                 // expectedDue makes a second tap (or a stale notification) unable to complete the next occurrence.
                 ACTION_COMPLETE -> c.tasks.complete(id, expectedDue = expected, checkExpected = true)
-                ACTION_SNOOZE -> c.tasks.snooze(id, System.currentTimeMillis() + 15 * 60_000L)
+                ACTION_SNOOZE -> {
+                    val minutes = intent.getIntExtra(EXTRA_SNOOZE_MINUTES, 0).takeIf { it > 0 } ?: c.settings.current().snoozeMinutes
+                    c.tasks.snooze(id, System.currentTimeMillis() + minutes * 60_000L)
+                    // Arm it before this short-lived process may be frozen.
+                    c.reminders.rescheduleTasks(listOf(id))
+                }
                 ACTION_TOMORROW -> {
                     val task = c.tasks.get(id) ?: return@runAsync
                     if (task.dueDate == expected) c.tasks.setDueDate(listOf(id), LogicalDay.today().plusDays(1))
@@ -97,6 +103,7 @@ class NotificationActionReceiver : BroadcastReceiver() {
         const val ACTION_TOMORROW = "tomorrow"
         const val EXTRA_TASK_ID = "task_id"
         const val EXTRA_EXPECTED_DUE = "expected_due"
+        const val EXTRA_SNOOZE_MINUTES = "snooze_minutes"
     }
 }
 

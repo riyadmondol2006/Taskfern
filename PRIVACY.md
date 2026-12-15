@@ -22,7 +22,15 @@ Taskfern is built to keep your plans on your phone.
   everything), so your data is not copied to a cloud account behind your back.
 - **Backups are files you control.** *Settings → Backup & restore* writes a JSON file to a place you pick with the
   Android file picker. Nothing is uploaded. Treat that file as private: it contains your tasks in plain text.
-- **Sharing is explicit.** Sharing a shopping list sends plain text only to the app you choose in Android's share sheet.
+- **Automatic backups are off until you choose a folder.** Then the same file is saved to that folder every day or week.
+  Taskfern uploads nothing; if another app syncs the folder, that app handles the copy.
+- **Sharing is explicit.** Sharing a task list or a shopping list sends plain text only to the app you choose in
+  Android's share sheet. Task notes are left out.
+- **Adding tasks from other apps is off by default.** When you turn on *Settings → Automation*, another app on this phone
+  that knows your private code can add tasks. It cannot read, change or delete anything.
+- **Full-screen reminders are off by default.** When you turn them on, today's tasks are shown over the lock screen when
+  a reminder goes off, so anyone who can see your phone can read and tick them without unlocking it.
+- **The edge dock is off by default** and only draws its own small tab. It cannot see or read other apps.
 - **Links** in the About screen (GitHub repository, releases, issues) and the update popup's **Download** button open
   in your browser; the browser, not Taskfern, makes that connection.
 
@@ -34,5 +42,7 @@ Permissions Taskfern asks for:
 | Alarms & reminders (exact alarms) | To deliver a reminder at the minute you chose; without it reminders may arrive a few minutes late |
 | Run at startup | To re-arm your reminders after the phone restarts |
 | Internet (granted at install, no prompt) | Only for the optional update check described above |
+| Full-screen notifications (its own switch since Android 14) | Only for the optional full-screen reminders |
+| Display over other apps (you allow it in system settings) | Only for the optional edge dock |
 
 If you have questions, open an issue at https://github.com/riyadmondol2006/Taskfern/issues.

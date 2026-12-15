@@ -14,5 +14,9 @@
         <item quantity="one">%d added</item>
         <item quantity="other">%d added</item>
     </plurals>
+    <plurals name="quick_add_as_tasks">
+        <item quantity="one">Add as %d task</item>
+        <item quantity="other">Add as %d separate tasks</item>
+    </plurals>
     <string name="quick_add_plan_for">Plan for %1$s</string>
 </resources>

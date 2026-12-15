@@ -13,6 +13,7 @@ import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.SelectAll
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -122,6 +123,8 @@ open class TaskActionsViewModel(protected val tasks: TaskRepository) : ViewModel
         viewModelScope.launch { tasks.setSubtaskDone(subtask.id, !subtask.done) }
     }
 
+    suspend fun subtasksOf(rows: List<TaskRow>): Map<Long, List<SubtaskEntity>> = tasks.subtasksOf(rows.map { it.task.id })
+
     fun undoCompletion(undo: CompletionUndo) = viewModelScope.launch { tasks.undoCompletion(undo) }
     fun undoMany(undos: List<CompletionUndo>) = viewModelScope.launch { undos.asReversed().forEach { tasks.undoCompletion(it) } }
     fun restore(ids: List<Long>) = viewModelScope.launch { tasks.restoreFromTrash(ids) }
@@ -198,6 +201,7 @@ fun SelectionTopBar(
     lists: List<TaskListEntity>,
     visibleIds: List<Long>,
     selectedPinned: Boolean,
+    onShare: () -> Unit,
 ) {
     var priorityMenu by remember { mutableStateOf(false) }
     var moveMenu by remember { mutableStateOf(false) }
@@ -242,6 +246,11 @@ fun SelectionTopBar(
                         text = { Text(stringResource(if (selectedPinned) R.string.action_unpin else R.string.action_pin)) },
                         leadingIcon = { Icon(Icons.Outlined.PushPin, null) },
                         onClick = { moreMenu = false; vm.pinSelected(!selectedPinned) },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.action_share)) },
+                        leadingIcon = { Icon(Icons.Outlined.Share, null) },
+                        onClick = { moreMenu = false; onShare() },
                     )
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.action_archive)) },

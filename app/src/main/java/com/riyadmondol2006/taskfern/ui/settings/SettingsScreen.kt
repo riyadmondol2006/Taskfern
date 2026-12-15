@@ -52,6 +52,8 @@ import androidx.compose.material.icons.outlined.ViewAgenda
 import androidx.compose.material.icons.outlined.Wallpaper
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material.icons.outlined.Dashboard
+import androidx.compose.material.icons.outlined.Fullscreen
+import androidx.compose.material.icons.outlined.Snooze
 import androidx.compose.material.icons.outlined.AlarmAdd
 import androidx.compose.material.icons.outlined.NewReleases
 import androidx.compose.material.icons.outlined.Refresh
@@ -96,8 +98,10 @@ import com.riyadmondol2006.taskfern.widget.WidgetPinning
 import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material.icons.outlined.AddToHomeScreen
 import com.riyadmondol2006.taskfern.data.prefs.Accent
+import com.riyadmondol2006.taskfern.data.prefs.DockSide
 import com.riyadmondol2006.taskfern.data.prefs.SettingsRepository
 import com.riyadmondol2006.taskfern.data.prefs.ThemeMode
+import com.riyadmondol2006.taskfern.dock.EdgeDock
 import com.riyadmondol2006.taskfern.reminders.Notifications
 import com.riyadmondol2006.taskfern.ui.common.Formatters
 import com.riyadmondol2006.taskfern.ui.common.LocalSnackbarHost
@@ -153,6 +157,17 @@ class SettingsViewModel(private val c: AppContainer) : ViewModel() {
 
     fun canScheduleExact(): Boolean = c.reminders.canScheduleExact()
 
+    fun setSnoozeMinutes(minutes: Int) = write { setSnoozeMinutes(minutes) }
+    fun setFullScreenReminders(value: Boolean) = write { setFullScreenReminders(value) }
+    fun setDockEnabled(value: Boolean) = write { setDockEnabled(value) }
+    fun setDockSide(side: DockSide) = write { setDockSide(side) }
+
+    /** The user may just have allowed (or taken away) "Display over other apps" in system settings. */
+    fun dockPermissionMayHaveChanged() = c.dock.sync()
+
+    fun setAutomationEnabled(value: Boolean) { c.appScope.launch { c.setAutomationEnabled(value) } }
+    fun renewAutomationCode() { c.appScope.launch { c.renewAutomationCode() } }
+
     val checkingForUpdate = c.updates.checking
     fun setUpdateCheck(value: Boolean) = write { setUpdateCheck(value) }
 
@@ -167,6 +182,8 @@ private data class SystemAccess(
     val notificationsBlocked: Boolean,
     val exactAlarms: Boolean,
     val batteryUnrestricted: Boolean,
+    val fullScreenReminders: Boolean,
+    val displayOverApps: Boolean,
 )
 
 private const val UI_PREFS = "settings_screen"
@@ -188,10 +205,12 @@ private fun readAccess(context: Context, activity: android.app.Activity?, exact:
         notificationsBlocked = blocked,
         exactAlarms = exact,
         batteryUnrestricted = power?.isIgnoringBatteryOptimizations(context.packageName) == true,
+        fullScreenReminders = Notifications.canUseFullScreen(context),
+        displayOverApps = EdgeDock.canShow(context),
     )
 }
 
-private enum class SettingsDialog { NAME, REMINDER_TIME, AGENDA_TIME, CURRENCY, FOCUS, DAY_START }
+private enum class SettingsDialog { NAME, REMINDER_TIME, AGENDA_TIME, CURRENCY, FOCUS, DAY_START, SNOOZE }
 
 @Composable
 fun SettingsScreen(nav: AppNavigator) {
@@ -206,6 +225,7 @@ fun SettingsScreen(nav: AppNavigator) {
     var access by remember { mutableStateOf(readAccess(context, activity, vm.canScheduleExact())) }
     LifecycleResumeEffect(Unit) {
         access = readAccess(context, activity, vm.canScheduleExact())
+        vm.dockPermissionMayHaveChanged()
         onPauseOrDispose { }
     }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -370,6 +390,33 @@ fun SettingsScreen(nav: AppNavigator) {
                         checked = s.autoReminder,
                         onCheckedChange = vm::setAutoReminder,
                     )
+                    SettingsItem(
+                        title = stringResource(R.string.settings_snooze),
+                        summary = Formatters.shortDuration(context, s.snoozeMinutes),
+                        icon = Icons.Outlined.Snooze,
+                        onClick = { dialog = SettingsDialog.SNOOZE },
+                    )
+                    SettingsSwitch(
+                        title = stringResource(R.string.settings_full_screen),
+                        summary = stringResource(R.string.settings_full_screen_summary),
+                        icon = Icons.Outlined.Fullscreen,
+                        checked = s.fullScreenReminders,
+                        onCheckedChange = vm::setFullScreenReminders,
+                    )
+                    if (s.fullScreenReminders && !access.fullScreenReminders && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                        PermissionRow(
+                            icon = Icons.Outlined.Fullscreen,
+                            title = stringResource(R.string.settings_full_screen_permission),
+                            ok = false,
+                            okText = stringResource(R.string.settings_status_allowed),
+                            notOkText = stringResource(R.string.settings_status_not_allowed),
+                            explanation = stringResource(R.string.settings_full_screen_permission_summary),
+                            action = stringResource(R.string.settings_allow) to {
+                                val intent = Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, "package:${context.packageName}".toUri())
+                                if (!context.startSafely(intent)) context.openAppDetails()
+                            },
+                        )
+                    }
                     SettingsDivider()
                     SettingsSwitch(
                         title = stringResource(R.string.settings_agenda),
@@ -477,10 +524,35 @@ fun SettingsScreen(nav: AppNavigator) {
                 }
             }
 
+            // ---- Edge dock -------------------------------------------------------------------------------------------
+            item {
+                DockSettings(
+                    enabled = s.dockEnabled,
+                    side = s.dockSide,
+                    allowed = access.displayOverApps,
+                    onEnabled = { on ->
+                        vm.setDockEnabled(on)
+                        if (on && !access.displayOverApps) context.openDisplayOverApps()
+                    },
+                    onSide = vm::setDockSide,
+                )
+            }
+
+            // ---- Automation ------------------------------------------------------------------------------------------
+            item {
+                AutomationSettings(
+                    enabled = s.automationEnabled,
+                    code = s.automationCode,
+                    onEnabled = vm::setAutomationEnabled,
+                    onRenew = vm::renewAutomationCode,
+                    onMessage = { scope.showMessage(snackbar, it) },
+                )
+            }
+
             // ---- Data ------------------------------------------------------------------------------------------------
             item {
                 SettingsGroup(stringResource(R.string.settings_section_data)) {
-                    NavRow(Icons.Outlined.SettingsBackupRestore, stringResource(R.string.backup_title), stringResource(R.string.settings_backup_summary)) { nav.openBackup() }
+                    NavRow(Icons.Outlined.SettingsBackupRestore, stringResource(R.string.backup_title), stringResource(if (s.autoBackupFailed) R.string.settings_backup_failed else R.string.settings_backup_summary)) { nav.openBackup() }
                     NavRow(Icons.Outlined.Dashboard, stringResource(R.string.templates_title), stringResource(R.string.settings_templates_summary)) { nav.openTemplates() }
                     NavRow(Icons.Outlined.DeleteOutline, stringResource(R.string.view_trash), pluralStringResource(R.plurals.settings_trash_summary, s.trashRetentionDays, s.trashRetentionDays)) {
                         nav.openTaskList(SmartViewKey.TRASH)
@@ -578,6 +650,13 @@ fun SettingsScreen(nav: AppNavigator) {
                     onDismiss = { dialog = null },
                 )
             }
+            SettingsDialog.SNOOZE -> ChoiceDialog(
+                title = stringResource(R.string.settings_snooze),
+                options = com.riyadmondol2006.taskfern.data.prefs.Settings.SNOOZE_CHOICES.map { it to Formatters.shortDuration(context, it) },
+                selected = s.snoozeMinutes,
+                onSelect = vm::setSnoozeMinutes,
+                onDismiss = { dialog = null },
+            )
             SettingsDialog.FOCUS -> {
                 val choices = (FOCUS_CHOICES + s.focusMinutes).distinct().sorted()
                 ChoiceDialog(
@@ -607,7 +686,7 @@ private fun NavRow(icon: ImageVector, title: String, summary: String, onClick: (
 }
 
 @Composable
-private fun <T> LabeledSegments(
+internal fun <T> LabeledSegments(
     label: String,
     options: List<Pair<T, String>>,
     selected: T,
@@ -634,7 +713,7 @@ private fun <T> LabeledSegments(
 
 /** A permission or system state: status line, honest explanation and an optional button that fixes it. */
 @Composable
-private fun PermissionRow(
+internal fun PermissionRow(
     icon: ImageVector,
     title: String,
     ok: Boolean,

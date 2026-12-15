@@ -91,6 +91,11 @@ object Formatters {
     fun taskDueLabel(context: Context, scope: Int, date: LocalDate, time: LocalTime?, today: LocalDate = LogicalDay.today()): String =
         if (scope != com.riyadmondol2006.taskfern.data.db.DueScope.DAY) planLabel(context, scope, date, today) else dueLabel(context, date, time, today)
 
+    /** "15 min", "1 hour", "3 hours": short enough for a button. */
+    fun shortDuration(context: Context, minutes: Int): String =
+        if (minutes >= 60 && minutes % 60 == 0) context.resources.getQuantityString(R.plurals.duration_hours, minutes / 60, minutes / 60)
+        else context.resources.getQuantityString(R.plurals.duration_minutes, minutes, minutes)
+
     /** "10 min before", "1 hour before", "1 day before", "At due time". */
     fun reminderOffset(context: Context, minutes: Int): String = when {
         minutes == 0 -> context.getString(R.string.reminder_at_due)

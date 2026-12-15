@@ -56,7 +56,16 @@
     <string name="action_reschedule">Reschedule</string>
     <string name="action_complete">Complete</string>
     <string name="action_reopen">Mark as not done</string>
-    <string name="action_snooze_15">Snooze 15 min</string>
+    <!-- %1$s is a short length such as "15 min" or "1 hour" -->
+    <string name="action_snooze_for">Snooze %1$s</string>
+    <plurals name="duration_minutes">
+        <item quantity="one">%d min</item>
+        <item quantity="other">%d min</item>
+    </plurals>
+    <plurals name="duration_hours">
+        <item quantity="one">%d hour</item>
+        <item quantity="other">%d hours</item>
+    </plurals>
     <string name="action_tomorrow">Tomorrow</string>
     <string name="action_select_all">Select all</string>
     <string name="action_share">Share</string>

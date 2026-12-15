@@ -242,4 +242,6 @@ data class BackupSettings(
     val trashRetentionDays: Int? = null,
     /** "New day starts at", minutes after midnight. */
     val dayStartMinutes: Int? = null,
+    /** How long "Snooze" lasts, in minutes. */
+    val snoozeMinutes: Int? = null,
 )

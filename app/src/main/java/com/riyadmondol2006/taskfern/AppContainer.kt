@@ -1,6 +1,12 @@
 package com.riyadmondol2006.taskfern
 
+import android.app.Application
 import android.content.Context
+import com.riyadmondol2006.taskfern.automation.AutomationCode
+import com.riyadmondol2006.taskfern.automation.AutomationSwitch
+import com.riyadmondol2006.taskfern.backup.AutoBackup
+import com.riyadmondol2006.taskfern.backup.BackupService
+import com.riyadmondol2006.taskfern.dock.EdgeDock
 import com.riyadmondol2006.taskfern.data.db.TaskfernDatabase
 import com.riyadmondol2006.taskfern.data.prefs.SettingsRepository
 import com.riyadmondol2006.taskfern.data.repo.DataEvents
@@ -67,6 +73,22 @@ class AppContainer(context: Context) {
 
     /** Optional update check against GitHub Releases; the app's only network use, and only after the user agrees. */
     val updates: UpdateController by lazy { UpdateController(settings, UpdateChecker(), appScope) }
+
+    /** Optional scheduled backups to a folder the user picked; run by the nightly job. */
+    val autoBackup: AutoBackup by lazy { AutoBackup(appContext, BackupService(appContext, this), settings) }
+
+    /** Optional handle at the screen edge that opens today's tasks over other apps. */
+    val dock: EdgeDock by lazy { EdgeDock(appContext as Application, settings, appScope) }
+
+    /** Turns the add-task broadcast on or off; the first time also creates the user's code. */
+    suspend fun setAutomationEnabled(enabled: Boolean) {
+        val code = settings.current().automationCode.ifEmpty { AutomationCode.generate() }
+        settings.setAutomation(enabled, code)
+        AutomationSwitch.apply(appContext, enabled)
+    }
+
+    /** Replaces the code; senders that still use the old one are ignored from now on. */
+    suspend fun renewAutomationCode() = settings.setAutomation(settings.current().automationEnabled, AutomationCode.generate())
 
     /**
      * Keeps [LogicalDay] in step with the "New day starts at" setting. When it changes, the nightly job moves and

@@ -17,6 +17,7 @@ class TaskfernApp : Application() {
         // Read the day start before anything computes "today" (receivers and widgets may start the process).
         runBlocking { LogicalDay.startMinutes = container.settings.current().dayStartMinutes }
         container.followDayStart()
+        container.dock.start()
         // Startup housekeeping off the main thread. Reminders, notification buttons, widget taps and the daily jobs all
         // start the process too, so each step only does work when needed: built-in templates once, alarms re-armed
         // only if a force-stop or reboot wiped them, daily jobs enqueued only if missing (never replacing the job that

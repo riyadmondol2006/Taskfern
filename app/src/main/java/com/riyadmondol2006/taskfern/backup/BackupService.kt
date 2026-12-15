@@ -1,5 +1,6 @@
 package com.riyadmondol2006.taskfern.backup
 
+import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
 import com.riyadmondol2006.taskfern.AppContainer
@@ -9,6 +10,7 @@ import com.riyadmondol2006.taskfern.data.prefs.SettingsRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
+import java.io.FileNotFoundException
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
@@ -16,6 +18,19 @@ import java.time.Instant
 
 /** Thrown when the chosen file cannot be opened or written. */
 class BackupIoException(message: String, cause: Throwable? = null) : IOException(message, cause)
+
+/** Opens [uri] for writing from the start, replacing whatever it holds. */
+internal fun ContentResolver.openForReplacing(uri: Uri): OutputStream {
+    // "wt" truncates an existing file; a few providers only know "w".
+    val stream = try {
+        openOutputStream(uri, "wt")
+    } catch (_: IllegalArgumentException) {
+        openOutputStream(uri, "w")
+    } catch (_: FileNotFoundException) {
+        openOutputStream(uri, "w")
+    }
+    return stream ?: throw BackupIoException("The file could not be opened for writing.")
+}
 
 /**
  * Export and import through the Storage Access Framework (the user picks the file; no storage permission needed),
@@ -29,18 +44,25 @@ class BackupService(private val context: Context, private val container: AppCont
     /** Writes a full backup to [uri] and returns what it contains. */
     suspend fun export(uri: Uri): BackupCounts = withContext(Dispatchers.IO) {
         val snapshot = store.snapshot()
+        val bytes = encode(snapshot)
+        context.contentResolver.openForReplacing(uri).use { it.write(bytes) }
+        snapshot.counts
+    }
+
+    /** A full backup of the current data, as the bytes of the JSON file. */
+    suspend fun encodeCurrent(): ByteArray = withContext(Dispatchers.IO) { encode(store.snapshot()) }
+
+    private suspend fun encode(snapshot: DatabaseSnapshot): ByteArray {
         val settings = BackupMapper.settingsToBackup(container.settings.current())
         val file = BackupMapper.toBackup(snapshot, settings, System.currentTimeMillis(), BuildConfig.VERSION_NAME)
-        val bytes = BackupCodec.encode(file).toByteArray(Charsets.UTF_8)
-        openOutput(uri).use { it.write(bytes) }
-        snapshot.counts
+        return BackupCodec.encode(file).toByteArray(Charsets.UTF_8)
     }
 
     /** Writes open dated tasks to [uri] as an iCalendar file and returns how many events it has. */
     suspend fun exportCalendar(uri: Uri): Int = withContext(Dispatchers.IO) {
         val tasks = store.snapshot().tasks
         val text = IcsExporter.export(tasks, Instant.now(), BuildConfig.VERSION_NAME)
-        openOutput(uri).use { it.write(text.toByteArray(Charsets.UTF_8)) }
+        context.contentResolver.openForReplacing(uri).use { it.write(text.toByteArray(Charsets.UTF_8)) }
         IcsExporter.exportable(tasks).size
     }
 
@@ -80,19 +102,6 @@ class BackupService(private val context: Context, private val container: AppCont
         container.reminders.rescheduleAll(catchUp = false)
         container.widgets.refreshAll()
         container.scheduleDailyWork()
-    }
-
-    private fun openOutput(uri: Uri): OutputStream {
-        val resolver = context.contentResolver
-        // "wt" truncates an existing file; a few providers only know "w".
-        val stream = try {
-            resolver.openOutputStream(uri, "wt")
-        } catch (_: IllegalArgumentException) {
-            resolver.openOutputStream(uri, "w")
-        } catch (_: java.io.FileNotFoundException) {
-            resolver.openOutputStream(uri, "w")
-        }
-        return stream ?: throw BackupIoException("The file could not be opened for writing.")
     }
 
     private class TooLargeException(message: String) : IOException(message)
@@ -142,6 +151,7 @@ class BackupService(private val context: Context, private val container: AppCont
             if (s.focusMinutes != current.focusMinutes) repo.setFocusMinutes(s.focusMinutes)
             if (s.trashRetentionDays != current.trashRetentionDays) repo.setTrashRetentionDays(s.trashRetentionDays)
             if (s.dayStartMinutes != current.dayStartMinutes) repo.setDayStartMinutes(s.dayStartMinutes)
+            if (s.snoozeMinutes != current.snoozeMinutes) repo.setSnoozeMinutes(s.snoozeMinutes)
         }
     }
 }

@@ -20,7 +20,8 @@ import java.util.concurrent.TimeUnit
 /**
  * Two small once-a-day jobs, each re-enqueued for the next day when it runs. WorkManager keeps them across reboots and
  * lets Android batch them, which is fine because neither needs to-the-minute precision:
- *  - [DayRolloverWorker] just after the day starts: refreshes widgets so "Today" means today, and empties old trash.
+ *  - [DayRolloverWorker] just after the day starts: refreshes widgets so "Today" means today, empties old trash, and
+ *    writes the automatic backup when one is due.
  *  - [DailyAgendaWorker] at the user's chosen time, when enabled: one quiet summary notification.
  */
 object DailyWork {
@@ -67,6 +68,8 @@ class DayRolloverWorker(context: Context, params: WorkerParameters) : CoroutineW
         val c = (applicationContext as TaskfernApp).container
         c.tasks.purgeTrashOlderThan(c.settings.current().trashRetentionDays)
         c.widgets.refreshIfNewDay()
+        // Never throws: a folder that cannot be written is recorded and shown in Settings.
+        c.autoBackup.runIfDue()
         DailyWork.scheduleRollover(applicationContext, DailyWork.NEXT_RUN)
         return Result.success()
     }

@@ -264,6 +264,12 @@ internal fun Context.openNotificationSettings() {
     if (!startSafely(intent)) openAppDetails()
 }
 
+/** Android's "Display over other apps" page, needed for the edge dock. */
+internal fun Context.openDisplayOverApps() {
+    val intent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, "package:$packageName".toUri())
+    if (!startSafely(intent)) openAppDetails()
+}
+
 /** Opens a web page (or a download) in the browser, which makes the connection; Taskfern does not fetch it. */
 internal fun Context.openWebPage(url: String): Boolean =
     startSafely(Intent(Intent.ACTION_VIEW, url.toUri()).addCategory(Intent.CATEGORY_BROWSABLE))

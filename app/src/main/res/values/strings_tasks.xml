@@ -49,4 +49,11 @@
     <string name="search_recent_titles">Recent tasks</string>
     <string name="search_try_other">Try other words. Deleted tasks are in Recently deleted.</string>
     <string name="search_no_results">No tasks match “%1$s”</string>
+    <string name="tasks_share_list">Share list</string>
+    <string name="tasks_share_title">Share tasks</string>
+    <string name="tasks_share_empty">There are no tasks to share.</string>
+    <plurals name="tasks_share_more">
+        <item quantity="one">… and %d more</item>
+        <item quantity="other">… and %d more</item>
+    </plurals>
 </resources>

@@ -214,12 +214,15 @@ fun TaskListScreen(nav: AppNavigator, view: String, listId: Long) {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     val listState = rememberLazyListState()
     val selecting = selection.isNotEmpty()
+    val share = rememberTaskShare(vm)
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             if (selecting) {
-                SelectionTopBar(vm, selection, lists, state.rows.map { it.task.id }, state.rows.filter { it.task.id in selection }.all { it.task.pinned })
+                SelectionTopBar(vm, selection, lists, state.rows.map { it.task.id }, state.rows.filter { it.task.id in selection }.all { it.task.pinned }) {
+                    share("", state.rows.filter { it.task.id in selection })
+                }
             } else {
                 TopAppBar(
                     title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -258,6 +261,10 @@ fun TaskListScreen(nav: AppNavigator, view: String, listId: Long) {
                                     DropdownMenuItem(
                                         text = { Text(stringResource(if (reorder) R.string.tasks_reorder_done else R.string.tasks_reorder)) },
                                         onClick = { moreMenu = false; vm.reorderMode.value = !reorder },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.tasks_share_list)) },
+                                        onClick = { moreMenu = false; share(title, state.rows) },
                                     )
                                     if (view == SmartViewKey.LIST && state.list != null) {
                                         DropdownMenuItem(text = { Text(stringResource(R.string.tasks_edit_list)) }, onClick = { moreMenu = false; editList = true })

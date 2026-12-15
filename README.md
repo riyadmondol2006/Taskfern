@@ -61,8 +61,13 @@ can turn off.
   created, Completed and All tasks.
 - **Recurring tasks for Android done right** — daily, weekdays, chosen weekdays, weekly, monthly, yearly, every N
   days/weeks/months/years, **repeat after completion**, end on a date or after N times, pause, resume and skip.
-- **Reminders that respect Android** — several reminders per task, snooze, complete or move to tomorrow from the
-  notification, recovery after restarts and time-zone changes, an optional daily agenda.
+- **Reminders that respect Android** — several reminders per task, snooze for as long as you like, complete or move to
+  tomorrow from the notification, recovery after restarts and time-zone changes, an optional daily agenda.
+- **Full-screen reminders** — optional: a reminder wakes the locked phone and shows today's list, so you can start
+  instead of swiping it away.
+- **Edge dock** — optional: a small tab at the side of the screen opens today's tasks over any app.
+- **Automation and automatic backups** — optional: add tasks from Home Assistant or Tasker, and save a backup to a folder
+  every day or week. See [docs/AUTOMATION.md](docs/AUTOMATION.md).
 - **Android shopping list** — grocery aisles, quantities and units, suggestions, buy again, duplicate detection,
   optional prices and totals, templates and sharing as plain text.
 - **Daily routine planner** — reusable checklists with weekdays, an optional reminder time, progress and history.
@@ -77,7 +82,8 @@ can turn off.
 
 ## Screenshots
 
-All screenshots are real captures from a Google Pixel 6 running Android 17, using fictional demo data.
+All screenshots are real captures from a Google Pixel 6 running Android 17 (the two marked * are from an Android 15
+emulator), using fictional demo data.
 
 | Today | Tasks | List | Upcoming |
 | :---: | :---: | :---: | :---: |
@@ -90,8 +96,8 @@ All screenshots are real captures from a Google Pixel 6 running Android 17, usin
 | <img src="docs/screenshots/14-today-dark.png" width="200" alt="Dark theme"> | <img src="docs/screenshots/16-today-amoled.png" width="200" alt="AMOLED black theme"> | <img src="docs/screenshots/18-today-material-you.png" width="200" alt="Material You dynamic colour"> | <img src="docs/screenshots/21-large-text.png" width="200" alt="Large font size"> |
 | **Habit streak** | **Streaks in Insights** | **Plans** | **Subtasks in a list** |
 | <img src="docs/screenshots/22-habit-streak.png" width="200" alt="Repeating task with a 9-day streak"> | <img src="docs/screenshots/23-insights-streaks.png" width="200" alt="Streaks list in Insights"> | <img src="docs/screenshots/25-plans.png" width="200" alt="Plans for this week, month and year"> | <img src="docs/screenshots/26-subtasks-in-list.png" width="200" alt="Task expanded to show its subtasks"> |
-| **Repeat by typing** | **Update check** | | |
-| <img src="docs/screenshots/24-quick-add-repeat.png" width="200" alt="Quick Add understanding every monday and thursday"> | <img src="docs/screenshots/27-settings-updates.png" width="200" alt="Settings: updates"> | | |
+| **Repeat by typing** | **Update check** | **Full-screen reminder \*** | **Edge dock \*** |
+| <img src="docs/screenshots/24-quick-add-repeat.png" width="200" alt="Quick Add understanding every monday and thursday"> | <img src="docs/screenshots/27-settings-updates.png" width="200" alt="Settings: updates"> | <img src="docs/screenshots/29-full-screen-reminder.png" width="200" alt="Full-screen reminder with today's tasks over the lock screen"> | <img src="docs/screenshots/28-edge-dock.png" width="200" alt="Edge dock panel with today's tasks over the home screen"> |
 | **Settings (dark)** | **Calendar (dark)** | **Shopping (AMOLED)** | **Quick Add widget** |
 | <img src="docs/screenshots/13-settings-dark.png" width="200" alt="Settings in dark theme"> | <img src="docs/screenshots/15-calendar-dark.png" width="200" alt="Calendar in dark theme"> | <img src="docs/screenshots/17-shopping-amoled.png" width="200" alt="Shopping list in AMOLED black"> | <img src="docs/screenshots/widget-quick-add.png" width="120" alt="Quick Add widget"> |
 
@@ -129,7 +135,10 @@ checklist steps.
 ## Reminders and recurring tasks
 
 - Reminders at the due time or 10 minutes to 1 day before; tasks with only a date remind at your default time.
-- Notification buttons: **Complete**, **Snooze 15 min** and **Tomorrow**.
+- Notification buttons: **Complete**, **Snooze** (5 minutes to 3 hours, your choice) and **Tomorrow**.
+- **Full-screen reminders** (*Settings → Reminders & notifications*, off by default): when the phone is locked, the screen
+  turns on and shows what is due and the rest of today's list. Tick tasks, snooze, or tap **Start now** to begin a focus
+  session. While you are using the phone you get the usual pop-up instead.
 - Exact alarms are used when you allow *Alarms & reminders*; otherwise Android may deliver a reminder a few minutes
   late, and Taskfern tells you so instead of pretending otherwise.
 - Reminders are re-armed after a restart, an app update and a time or time-zone change; reminders missed while the
@@ -179,6 +188,17 @@ reminder time, then tick steps off each day. History shows the last weeks and yo
 Widgets update the moment data changes — there is no polling. Add them from *Settings → Home-screen widgets* or by
 long-pressing your home screen. Details: [docs/WIDGET_DESIGN.md](docs/WIDGET_DESIGN.md).
 
+## Edge dock
+
+<p align="center">
+  <img src="docs/screenshots/28-edge-dock.png" width="220" alt="Edge dock panel over the home screen">
+  <img src="docs/screenshots/29-full-screen-reminder.png" width="220" alt="Full-screen reminder on a locked phone">
+</p>
+
+Turn on *Settings → Edge dock* for a small tab at the left or right side of the screen. Tap it (or pull it inwards) on
+the home screen or in any app to see today's tasks, tick them off or add one; drag it up or down to move it. Android
+asks for *Display over other apps* once. There is no background service, and the tab hides in landscape on phones.
+
 ## Calendar and planning
 
 Month and week views with due-task dots and outlined dots for upcoming repeats, a day list below the grid, long-press to
@@ -216,6 +236,7 @@ no sign-in. The optional update check is the only network use, and the app works
   sees your IP address. Turn it off any time in *Settings → Updates*.
 - The build fails if a dependency adds network-state, Wi-Fi-state, broad storage or advertising-ID permissions.
 - Android cloud backup is disabled for Taskfern; your backups are files you choose where to keep.
+- Full-screen reminders, the edge dock, automation and automatic backups are all off until you turn them on.
 
 See [PRIVACY.md](PRIVACY.md).
 
@@ -225,7 +246,7 @@ See [PRIVACY.md](PRIVACY.md).
 | --- | --- |
 | Minimum | Android 8.0 (API 26) |
 | Target | Android 17 (API 37) |
-| Tested on | Google Pixel 6, Android 17 |
+| Tested on | Google Pixel 6, Android 17; Android 15 emulator |
 | Layouts | Phones in portrait and landscape (navigation rail on wide screens), large font sizes; wide-screen layouts are not yet tested on a physical tablet |
 
 ## Installation
@@ -317,6 +338,8 @@ unsigned or debug-signed APK, and it verifies the signature, application id and 
   a place you choose.
 - **Restore** shows what the file contains, then **Merge** (adds what is new and skips what is already there) or
   **Replace** (after confirmation, makes this phone match the backup exactly).
+- **Automatic backup** saves the same file to a folder you choose, daily or weekly, keeping one file or the last 7 or 30.
+  A sync app can carry it to your computer. Details and the file format: [docs/AUTOMATION.md](docs/AUTOMATION.md).
 - **Export to calendar (.ics)** for use in calendar apps.
 
 Keep a recent backup somewhere safe: if you lose your phone, uninstall the app or move to a new phone, the backup is
@@ -341,6 +364,10 @@ public source and signed by the project.
 **Why did a reminder arrive late?** Without *Alarms & reminders* permission, or with aggressive battery saving on some
 phones, Android may delay alarms. See [Troubleshooting](#troubleshooting).
 
+**Can other apps add tasks?** Yes, if you allow it in *Settings → Automation*. Home Assistant, Tasker and similar apps on
+the same phone can then add tasks with your private code. They cannot read anything. See
+[docs/AUTOMATION.md](docs/AUTOMATION.md).
+
 **What does “repeat after completion” mean?** The next date is counted from the day you finish the task (“water the
 plants 3 days after I last did”), instead of a fixed schedule.
 
@@ -352,6 +379,9 @@ plants 3 days after I last did”), instead of a fixed schedule.
   *Unrestricted* (Settings → Reminders & notifications → Battery). https://dontkillmyapp.com explains it per brand.
 - **“App not installed” when updating** — the installed copy was signed with a different key (for example a debug or
   third-party build). Export a backup, uninstall it, install the official APK and restore.
+- **Full-screen reminders don't appear** — on Android 14 and newer, allow *Full-screen notifications* when Settings asks.
+  While the phone is unlocked and in use, Android shows a pop-up instead.
+- **The edge dock disappeared** — it hides in landscape and inside Taskfern. After a force-stop, open Taskfern once.
 - **A widget shows old data** — widgets refresh on every change; if a launcher was restarted, open Taskfern once.
 
 ## Contributing

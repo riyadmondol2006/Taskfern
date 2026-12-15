@@ -136,42 +136,51 @@ class TaskRepository(
 
     // ---- Creating & editing ------------------------------------------------------------------------------------------
 
-    suspend fun create(draft: TaskDraft): Long {
-        val title = draft.title.trim()
-        require(title.isNotEmpty()) { "A task needs a title" }
-        val id = db.withTransaction {
-            val time = now()
-            val scope = draft.dueScope.takeIf { it in DueScope.WEEK..DueScope.YEAR && draft.dueDate != null } ?: DueScope.DAY
-            val recurrence = draft.recurrence.takeIf { scope == DueScope.DAY }
-            val due = draft.dueDate ?: if (recurrence != null) today() else null
-            val id = dao.insert(
-                TaskEntity(
-                    listId = draft.listId?.takeIf { dao.getList(it) != null },
-                    title = title,
-                    notes = draft.notes.trim(),
-                    priority = draft.priority.coerceIn(0, 3),
-                    dueDate = due,
-                    dueTime = if (due == null || scope != DueScope.DAY) null else draft.dueTime,
-                    dueScope = scope,
-                    tags = TaskEntity.tagsToColumn(draft.tags),
-                    pinned = draft.pinned,
-                    recurrence = recurrence,
-                    seriesAnchor = if (recurrence != null) due else null,
-                    createdAt = time,
-                    updatedAt = time,
-                    position = dao.topPosition(),
-                ),
-            )
-            if (due != null && draft.reminderOffsets.isNotEmpty()) {
-                dao.insertReminders(draft.reminderOffsets.distinct().map { ReminderEntity(taskId = id, offsetMinutes = it) })
-            }
-            val steps = draft.subtasks.map { it.trim() }.filter { it.isNotEmpty() }
-            if (steps.isNotEmpty()) {
-                dao.insertSubtasks(steps.mapIndexed { i, s -> SubtaskEntity(taskId = id, title = s, position = i) })
-            }
-            id
+    suspend fun create(draft: TaskDraft): Long = createAll(listOf(draft)).single()
+
+    /**
+     * Creates several tasks in one transaction, so reminders and widgets follow once instead of once per task. The
+     * first draft ends up on top. Returns the new ids in the order of [drafts].
+     */
+    suspend fun createAll(drafts: List<TaskDraft>): List<Long> {
+        if (drafts.isEmpty()) return emptyList()
+        require(drafts.all { it.title.isNotBlank() }) { "A task needs a title" }
+        // Each new task goes above the previous one, so insert from the last to the first.
+        val ids = db.withTransaction { drafts.asReversed().map { insert(it) } }.asReversed()
+        events.tasksChanged(ids)
+        return ids
+    }
+
+    private suspend fun insert(draft: TaskDraft): Long {
+        val time = now()
+        val scope = draft.dueScope.takeIf { it in DueScope.WEEK..DueScope.YEAR && draft.dueDate != null } ?: DueScope.DAY
+        val recurrence = draft.recurrence.takeIf { scope == DueScope.DAY }
+        val due = draft.dueDate ?: if (recurrence != null) today() else null
+        val id = dao.insert(
+            TaskEntity(
+                listId = draft.listId?.takeIf { dao.getList(it) != null },
+                title = draft.title.trim(),
+                notes = draft.notes.trim(),
+                priority = draft.priority.coerceIn(0, 3),
+                dueDate = due,
+                dueTime = if (due == null || scope != DueScope.DAY) null else draft.dueTime,
+                dueScope = scope,
+                tags = TaskEntity.tagsToColumn(draft.tags),
+                pinned = draft.pinned,
+                recurrence = recurrence,
+                seriesAnchor = if (recurrence != null) due else null,
+                createdAt = time,
+                updatedAt = time,
+                position = dao.topPosition(),
+            ),
+        )
+        if (due != null && draft.reminderOffsets.isNotEmpty()) {
+            dao.insertReminders(draft.reminderOffsets.distinct().map { ReminderEntity(taskId = id, offsetMinutes = it) })
         }
-        events.tasksChanged(listOf(id))
+        val steps = draft.subtasks.map { it.trim() }.filter { it.isNotEmpty() }
+        if (steps.isNotEmpty()) {
+            dao.insertSubtasks(steps.mapIndexed { i, s -> SubtaskEntity(taskId = id, title = s, position = i) })
+        }
         return id
     }
 
@@ -430,6 +439,9 @@ class TaskRepository(
 
     /** The task's subtasks in their order, live. Empty when the task (or its last subtask) is gone. */
     fun observeSubtasks(taskId: Long): Flow<List<SubtaskEntity>> = dao.observeSubtasks(taskId)
+
+    /** The subtasks of several tasks (a few hundred at most), keyed by task. */
+    suspend fun subtasksOf(taskIds: List<Long>): Map<Long, List<SubtaskEntity>> = dao.subtasksOf(taskIds).groupBy { it.taskId }
 
     /** Adds a subtask at the end. Returns its id, or null when the title is blank or the task no longer exists. */
     suspend fun addSubtask(taskId: Long, title: String): Long? {

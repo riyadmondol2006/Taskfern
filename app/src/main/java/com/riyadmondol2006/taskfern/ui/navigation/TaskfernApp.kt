@@ -140,7 +140,7 @@ fun handleDeepLink(uri: Uri, navigator: AppNavigator, switchTab: (Route) -> Unit
         "shopping" -> { switchTab(Route.ShoppingHome); if (id != null) navigator.openShoppingList(id) }
         "routines" -> switchTab(Route.Routines)
         "routine" -> { switchTab(Route.Routines); if (id != null) navigator.openRoutine(id) }
-        "focus" -> navigator.openFocus(0)
+        "focus" -> navigator.openFocus(id ?: 0)
         "quickadd" -> navigator.quickAdd()
     }
 }

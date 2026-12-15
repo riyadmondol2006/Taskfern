@@ -235,6 +235,8 @@ fun BackupScreen(nav: AppNavigator) {
                 }
             }
 
+            AutoBackupSettings(busy = busy, onMessage = { scope.showMessage(snackbar, it) })
+
             SettingsGroup(stringResource(R.string.backup_section_restore)) {
                 ActionBlock(
                     icon = Icons.Outlined.FileUpload,
@@ -278,7 +280,7 @@ fun BackupScreen(nav: AppNavigator) {
 }
 
 @Composable
-private fun ActionBlock(icon: ImageVector, title: String, text: String, button: @Composable () -> Unit) {
+internal fun ActionBlock(icon: ImageVector, title: String, text: String, button: @Composable () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp)) {
         Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp))
         Column(Modifier.padding(start = 16.dp).weight(1f)) {
@@ -503,6 +505,6 @@ private fun countLines(r: Resources, c: BackupCounts): List<String> {
 private fun countsSummary(resources: Resources, counts: BackupCounts, max: Int): String =
     countLines(resources, counts).take(max).joinToString(", ")
 
-private fun formatInstant(millis: Long): String =
+internal fun formatInstant(millis: Long): String =
     DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
         .format(Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()))

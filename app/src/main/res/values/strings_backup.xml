@@ -15,6 +15,27 @@
     <string name="backup_import_summary">Choose a Taskfern backup file. You’ll see what it contains before anything changes.</string>
     <string name="backup_import_button">Choose file</string>
 
+    <string name="auto_backup_section">Automatic backup</string>
+    <string name="auto_backup_title">Back up to a folder</string>
+    <string name="auto_backup_summary">Choose a folder once and Taskfern saves a backup there every day or week. Pair it with a sync app such as Syncthing to keep a copy on your computer. Nothing is uploaded by Taskfern.</string>
+    <string name="auto_backup_choose">Choose folder</string>
+    <string name="auto_backup_change">Change folder</string>
+    <string name="auto_backup_now">Back up now</string>
+    <string name="auto_backup_turn_off">Turn off</string>
+    <string name="auto_backup_every">How often</string>
+    <string name="auto_backup_daily">Daily</string>
+    <string name="auto_backup_weekly">Weekly</string>
+    <string name="auto_backup_keep">Keep</string>
+    <string name="auto_backup_keep_one">One file</string>
+    <string name="auto_backup_keep_last">Last %1$d</string>
+    <string name="auto_backup_keep_one_summary">Always the same file, taskfern-auto.json, replaced each time</string>
+    <string name="auto_backup_keep_summary">One dated file per backup; older automatic ones are deleted</string>
+    <string name="auto_backup_status_last">Last backup: %1$s</string>
+    <string name="auto_backup_status_waiting">The first backup hasn’t been made yet.</string>
+    <string name="auto_backup_status_failed">The last backup failed. The folder may have been moved or deleted, or the storage is full. Choose the folder again.</string>
+    <string name="auto_backup_done">Backup saved</string>
+    <string name="auto_backup_failed_now">The backup couldn’t be saved there. Try another folder.</string>
+
     <string name="backup_working_export">Saving backup…</string>
     <string name="backup_working_calendar">Saving calendar file…</string>
     <string name="backup_working_read">Checking the backup…</string>
